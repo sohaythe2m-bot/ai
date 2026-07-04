@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FLTH — API Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#10141b;
+    --panel:#161c26;
+    --elevated:#1d2530;
+    --border:#2b3644;
+    --border-soft:#232c38;
+    --text:#e6ebf0;
+    --muted:#8695a7;
+    --muted-2:#5b6878;
+    --accent:#ffb454;
+    --accent-dim:rgba(255,180,84,.14);
+    --ok:#5fd68a;
+    --ok-dim:rgba(95,214,138,.14);
+    --warn:#ffcf6b;
+    --err:#ff6b6b;
+    --err-dim:rgba(255,107,107,.14);
+    --mono:'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+    --sans:'Inter', system-ui, -apple-system, sans-serif;
+    --radius:6px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    font-size:14px;
+    line-height:1.5;
+    min-height:100vh;
+  }
+  ::selection{background:var(--accent-dim);}
+  a{color:var(--accent);}
+  code, .mono{font-family:var(--mono);}
+
+  /* ---------- layout ---------- */
+  .app{display:grid;grid-template-columns:220px 1fr 380px;grid-template-rows:auto 1fr;min-height:100vh;}
+  .topbar{
+    grid-column:1 / -1;
+    display:flex;align-items:center;gap:16px;
+    padding:12px 20px;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+  }
+  .brand{display:flex;align-items:baseline;gap:8px;}
+  .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);}
+  .brand b{font-size:15px;letter-spacing:.2px;}
+  .brand span{color:var(--muted);font-family:var(--mono);font-size:12px;}
+  .baseurl-wrap{flex:1;display:flex;align-items:center;gap:8px;max-width:640px;}
+  .baseurl-wrap input{
+    flex:1;background:var(--elevated);border:1px solid var(--border);color:var(--text);
+    font-family:var(--mono);font-size:12.5px;padding:7px 10px;border-radius:var(--radius);
+  }
+  .status-pill{
+    font-family:var(--mono);font-size:11px;padding:4px 9px;border-radius:20px;
+    border:1px solid var(--border);color:var(--muted);white-space:nowrap;
+  }
+  .status-pill.online{color:var(--ok);border-color:var(--ok-dim);background:var(--ok-dim);}
+  .status-pill.offline{color:var(--err);border-color:var(--err-dim);background:var(--err-dim);}
+
+  .sidebar{
+    background:var(--panel);border-right:1px solid var(--border);
+    padding:14px 10px;overflow-y:auto;
+  }
+  .sidebar .group-label{
+    font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+    color:var(--muted-2);padding:12px 10px 6px;
+  }
+  .nav-btn{
+    display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+    background:transparent;border:none;color:var(--muted);
+    padding:8px 10px;border-radius:var(--radius);font-size:13px;cursor:pointer;
+    font-family:var(--sans);
+  }
+  .nav-btn:hover{background:var(--elevated);color:var(--text);}
+  .nav-btn.active{background:var(--accent-dim);color:var(--accent);font-weight:600;}
+  .nav-btn .tag{
+    margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--muted-2);
+  }
+
+  .main{padding:20px 24px;overflow-y:auto;}
+  .panel-section{display:none;}
+  .panel-section.active{display:block;}
+  h2.section-title{
+    margin:0 0 4px;font-size:18px;font-weight:700;
+  }
+  p.section-desc{margin:0 0 18px;color:var(--muted);font-size:13px;}
+
+  .card{
+    background:var(--panel);border:1px solid var(--border);border-radius:8px;
+    padding:16px;margin-bottom:16px;
+  }
+  .card h3{
+    margin:0 0 12px;font-size:12.5px;text-transform:uppercase;letter-spacing:.8px;
+    color:var(--muted);display:flex;align-items:center;gap:8px;
+  }
+  .card h3 .method{
+    font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:4px;
+    background:var(--elevated);color:var(--accent);border:1px solid var(--border);
+  }
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;}
+  .field label{font-size:11.5px;color:var(--muted);}
+  .field input[type=text],.field input[type=email],.field input[type=password],
+  .field input[type=date],.field input[type=number],.field input[type=url],
+  .field select, .field textarea{
+    background:var(--elevated);border:1px solid var(--border);color:var(--text);
+    padding:8px 10px;border-radius:var(--radius);font-size:13px;font-family:var(--sans);
+  }
+  .field textarea{resize:vertical;min-height:60px;font-family:var(--sans);}
+  .field.checkbox{flex-direction:row;align-items:center;gap:8px;}
+  .field.checkbox label{font-size:13px;color:var(--text);}
+  .actions-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+
+  button.btn{
+    background:var(--elevated);border:1px solid var(--border);color:var(--text);
+    padding:8px 14px;border-radius:var(--radius);font-size:13px;cursor:pointer;
+    font-family:var(--sans);font-weight:600;transition:border-color .15s, color .15s;
+  }
+  button.btn:hover{border-color:var(--accent);color:var(--accent);}
+  button.btn.primary{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+  button.btn.primary:hover{background:var(--accent);color:#1a1206;}
+  button.btn.danger{border-color:var(--err-dim);color:var(--err);}
+  button.btn.danger:hover{background:var(--err-dim);border-color:var(--err);}
+  button.btn.small{padding:5px 10px;font-size:12px;}
+  button.btn:disabled{opacity:.45;cursor:not-allowed;}
+
+  .out{
+    margin-top:10px;background:#0b0e13;border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:10px 12px;font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+  }
+  .out.ok{border-color:var(--ok-dim);}
+  .out.err{border-color:var(--err-dim);}
+  .out .badge{font-weight:700;}
+  .out .badge.ok{color:var(--ok);}
+  .out .badge.err{color:var(--err);}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--border-soft);text-align:left;vertical-align:top;}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px;}
+  td.actions-cell{white-space:nowrap;}
+  tr:hover td{background:var(--elevated);}
+  .empty-row td{color:var(--muted-2);text-align:center;padding:20px;font-style:italic;}
+
+  /* ---------- right rail: session + log ---------- */
+  .rail{background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+  .session-box{padding:16px;border-bottom:1px solid var(--border);}
+  .session-box h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);}
+  .session-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:8px;}
+  .session-row .k{color:var(--muted);}
+  .session-row .v{font-family:var(--mono);color:var(--text);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .session-row .v.empty{color:var(--muted-2);}
+  .token-chip{
+    font-family:var(--mono);font-size:11px;background:var(--elevated);border:1px solid var(--border);
+    padding:2px 6px;border-radius:4px;
+  }
+
+  .log-header{
+    padding:12px 16px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .log-header h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);}
+  .log-list{flex:1;overflow-y:auto;padding:8px;}
+  .log-entry{
+    border-bottom:1px solid var(--border-soft);padding:9px 8px;font-family:var(--mono);font-size:11px;
+  }
+  .log-entry .line1{display:flex;gap:8px;align-items:center;}
+  .log-entry .method{color:var(--accent);font-weight:700;}
+  .log-entry .path{color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .log-entry .status{font-weight:700;}
+  .log-entry .status.s2{color:var(--ok);}
+  .log-entry .status.s4{color:var(--warn);}
+  .log-entry .status.s5,.log-entry .status.neterr{color:var(--err);}
+  .log-entry .meta{color:var(--muted-2);margin-top:3px;}
+  .log-entry details{margin-top:5px;}
+  .log-entry summary{cursor:pointer;color:var(--muted);}
+  .log-entry pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;color:var(--muted);}
+
+  /* ---------- diagnostics ---------- */
+  .diag-step{
+    display:flex;align-items:center;gap:10px;padding:9px 10px;border-bottom:1px solid var(--border-soft);
+    font-family:var(--mono);font-size:12.5px;
+  }
+  .diag-step .icon{width:16px;text-align:center;}
+  .diag-step.pending .icon{color:var(--muted-2);}
+  .diag-step.running .icon{color:var(--accent);animation:pulse 1s infinite;}
+  .diag-step.pass .icon{color:var(--ok);}
+  .diag-step.fail .icon{color:var(--err);}
+  .diag-step .label{flex:1;color:var(--text);}
+  .diag-step .time{color:var(--muted-2);font-size:11px;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+  .diag-summary{
+    margin-top:12px;padding:10px 12px;border-radius:var(--radius);font-family:var(--mono);font-size:12.5px;
+    border:1px solid var(--border);
+  }
+  .diag-summary.ok{color:var(--ok);border-color:var(--ok-dim);background:var(--ok-dim);}
+  .diag-summary.err{color:var(--err);border-color:var(--err-dim);background:var(--err-dim);}
+
+  @media (max-width:1100px){
+    .app{grid-template-columns:180px 1fr;}
+    .rail{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand"><span class="dot"></span><b>FLTH</b><span>/ api-console</span></div>
+    <div class="baseurl-wrap">
+      <input id="baseUrlInput" type="text" value="http://localhost/flth-backend/public" spellcheck="false">
+      <button class="btn small" id="saveBaseUrlBtn">Save</button>
+      <button class="btn small" id="pingBtn">Ping</button>
+    </div>
+    <span class="status-pill" id="connPill">not checked</span>
+  </div>
+
+  <div class="sidebar" id="sidebar">
+    <div class="group-label">Auth</div>
+    <button class="nav-btn active" data-target="sec-auth">Register / Login <span class="tag">8</span></button>
+    <div class="group-label">Job Seeker</div>
+    <button class="nav-btn" data-target="sec-profile">Profile & Uploads</button>
+    <button class="nav-btn" data-target="sec-skills">Skills</button>
+    <button class="nav-btn" data-target="sec-education">Education</button>
+    <button class="nav-btn" data-target="sec-experience">Experience</button>
+    <button class="nav-btn" data-target="sec-certificates">Certificates</button>
+    <button class="nav-btn" data-target="sec-projects">Projects</button>
+    <div class="group-label">Checks</div>
+    <button class="nav-btn" data-target="sec-diagnostics">Run full diagnostic</button>
+  </div>
+
+  <div class="main">
+
+    <!-- ===================== AUTH ===================== -->
+    <section class="panel-section active" id="sec-auth">
+      <h2 class="section-title">Auth module</h2>
+      <p class="section-desc">/api/v1/auth — register, login, logout, refresh, password reset, email verification.</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3><span class="method">POST</span> /auth/register</h3>
+          <div class="field"><label>Full name</label><input type="text" id="reg_full_name" value="Test User"></div>
+          <div class="field"><label>Email</label><input type="text" id="reg_email" value=""></div>
+          <div class="field"><label>Password</label><input type="password" id="reg_password" value="Password123"></div>
+          <div class="field"><label>Confirm password</label><input type="password" id="reg_password_confirmation" value="Password123"></div>
+          <div class="field"><label>Role</label>
+            <select id="reg_role"><option value="job_seeker">job_seeker</option><option value="company">company</option></select>
+          </div>
+          <div class="actions-row"><button class="btn primary" id="btnRegister">Register</button>
+            <button class="btn small" id="btnRandomEmail">Randomize email</button></div>
+          <div class="out" id="out_register">— no request sent yet —</div>
+        </div>
+
+        <div class="card">
+          <h3><span class="method">POST</span> /auth/login</h3>
+          <div class="field"><label>Email</label><input type="text" id="login_email"></div>
+          <div class="field"><label>Password</label><input type="password" id="login_password" value="Password123"></div>
+          <div class="actions-row"><button class="btn primary" id="btnLogin">Login</button></div>
+          <div class="out" id="out_login">— no request sent yet —</div>
+        </div>
+
+        <div class="card">
+          <h3><span class="method">POST</span> /auth/logout <span style="color:var(--muted-2);text-transform:none;font-weight:400;">(bearer)</span></h3>
+          <div class="field"><label>Refresh token (optional — omit to revoke all)</label><input type="text" id="logout_refresh_token"></div>
+          <div class="actions-row"><button class="btn" id="btnLogout">Logout</button></div>
+          <div class="out" id="out_logout">— no request sent yet —</div>
+        </div>
+
+        <div class="card">
+          <h3><span class="method">POST</span> /auth/refresh</h3>
+          <div class="field"><label>Refresh token</label><input type="text" id="refresh_token_input"></div>
+          <div class="actions-row"><button class="btn" id="btnRefresh">Refresh tokens</button></div>
+          <div class="out" id="out_refresh">— no request sent yet —</div>
+        </div>
+
+        <div class="card">
+          <h3><span class="method">POST</span> /auth/forgot-password</h3>
+          <div class="field"><label>Email</label><input type="text" id="forgot_email"></div>
+          <div class="actions-row"><button class="btn" id="btnForgot">Send reset link</button></div>
+          <div class="out" id="out_forgot">— no request sent yet —</div>
+        </div>
+
+        <div class="card">
+          <h3><span class="method">POST</span> /auth/reset-password</h3>
+          <div class="field"><label>Token</label><input type="text" id="reset_token"></div>
+          <div class="field"><label>New password</label><input type="password" id="reset_password" value="NewPassword123"></div>
+          <div class="field"><label>Confirm new password</label><input type="password" id="reset_password_confirmation" value="NewPassword123"></div>
+          <div class="actions-row"><button class="btn" id="btnReset">Reset password</button></div>
+          <div class="out" id="out_reset">— no request sent yet —</div>
+        </div>
+
+        <div class="card">
+          <h3><span class="method">GET</span> /auth/verify-email</h3>
+          <div class="field"><label>Token</label><input type="text" id="verify_token"></div>
+          <div class="actions-row"><button class="btn" id="btnVerify">Verify email</button></div>
+          <div class="out" id="out_verify">— no request sent yet —</div>
+        </div>
+
+        <div class="card">
+          <h3><span class="method">POST</span> /auth/resend-verification</h3>
+          <div class="field"><label>Email</label><input type="text" id="resend_email"></div>
+          <div class="actions-row"><button class="btn" id="btnResend">Resend verification</button></div>
+          <div class="out" id="out_resend">— no request sent yet —</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PROFILE ===================== -->
+    <section class="panel-section" id="sec-profile">
+      <h2 class="section-title">Job seeker profile</h2>
+      <p class="section-desc">/api/v1/profile — requires a job_seeker access token.</p>
+
+      <div class="card">
+        <h3><span class="method">GET</span> /profile/me</h3>
+        <div class="actions-row"><button class="btn primary" id="btnProfileMe">Fetch my profile</button></div>
+        <div class="out" id="out_profile_me">— no request sent yet —</div>
+      </div>
+
+      <div class="card">
+        <h3><span class="method">PUT</span> /profile/me</h3>
+        <div class="grid-2">
+          <div class="field"><label>Full name</label><input type="text" id="p_full_name"></div>
+          <div class="field"><label>Phone</label><input type="text" id="p_phone"></div>
+          <div class="field"><label>Headline</label><input type="text" id="p_headline"></div>
+          <div class="field"><label>Location</label><input type="text" id="p_location"></div>
+          <div class="field"><label>GitHub URL</label><input type="url" id="p_github_url"></div>
+          <div class="field"><label>LinkedIn URL</label><input type="url" id="p_linkedin_url"></div>
+          <div class="field"><label>Portfolio URL</label><input type="url" id="p_portfolio_url"></div>
+          <div class="field"><label>Languages</label><input type="text" id="p_languages" placeholder="Arabic, English"></div>
+          <div class="field"><label>Expected salary min</label><input type="number" id="p_expected_salary_min"></div>
+          <div class="field"><label>Expected salary max</label><input type="number" id="p_expected_salary_max"></div>
+          <div class="field"><label>Preferred job type</label>
+            <select id="p_preferred_job_type">
+              <option value="">—</option>
+              <option value="full_time">full_time</option><option value="part_time">part_time</option>
+              <option value="contract">contract</option><option value="internship">internship</option>
+              <option value="remote">remote</option>
+            </select>
+          </div>
+          <div class="field checkbox"><input type="checkbox" id="p_open_to_work" checked><label>Open to work</label></div>
+        </div>
+        <div class="field"><label>Bio</label><textarea id="p_bio"></textarea></div>
+        <div class="actions-row"><button class="btn primary" id="btnProfileUpdate">Save profile</button></div>
+        <div class="out" id="out_profile_update">— no request sent yet —</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3><span class="method">POST</span> /profile/avatar</h3>
+          <div class="field"><label>Image file (jpg/jpeg/png/webp)</label><input type="file" id="avatar_file" accept=".jpg,.jpeg,.png,.webp"></div>
+          <div class="actions-row"><button class="btn" id="btnAvatar">Upload avatar</button></div>
+          <div class="out" id="out_avatar">— no request sent yet —</div>
+        </div>
+        <div class="card">
+          <h3><span class="method">POST</span> /profile/resume</h3>
+          <div class="field"><label>PDF file</label><input type="file" id="resume_file" accept=".pdf"></div>
+          <div class="actions-row"><button class="btn" id="btnResume">Upload resume</button></div>
+          <div class="out" id="out_resume">— no request sent yet —</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== OWNED RESOURCES (generated) ===================== -->
+    <section class="panel-section" id="sec-skills"></section>
+    <section class="panel-section" id="sec-education"></section>
+    <section class="panel-section" id="sec-experience"></section>
+    <section class="panel-section" id="sec-certificates"></section>
+    <section class="panel-section" id="sec-projects"></section>
+
+    <!-- ===================== DIAGNOSTICS ===================== -->
+    <section class="panel-section" id="sec-diagnostics">
+      <h2 class="section-title">Full diagnostic run</h2>
+      <p class="section-desc">Creates a throwaway job_seeker account and walks the entire request lifecycle end to end: register → login → profile → skill CRUD → logout.</p>
+      <div class="card">
+        <div class="actions-row"><button class="btn primary" id="btnRunDiag">Run diagnostic</button></div>
+        <div id="diagSteps" style="margin-top:14px;"></div>
+        <div id="diagSummary"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="rail">
+    <div class="session-box">
+      <h3>Session</h3>
+      <div class="session-row"><span class="k">User</span><span class="v empty" id="sess_user">none</span></div>
+      <div class="session-row"><span class="k">Role</span><span class="v empty" id="sess_role">—</span></div>
+      <div class="session-row"><span class="k">Access token</span><span class="v empty" id="sess_access">none</span></div>
+      <div class="session-row"><span class="k">Refresh token</span><span class="v empty" id="sess_refresh">none</span></div>
+      <div class="actions-row"><button class="btn small danger" id="btnClearSession">Clear session</button></div>
+    </div>
+    <div class="log-header">
+      <h3>Request log</h3>
+      <button class="btn small" id="btnClearLog">Clear</button>
+    </div>
+    <div class="log-list" id="logList"></div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- state ---------------- */
+  const state = {
+    baseUrl: localStorage.getItem('flth_base_url') || 'http://localhost/flth-backend/public',
+    access: localStorage.getItem('flth_access') || '',
+    refresh: localStorage.getItem('flth_refresh') || '',
+    user: JSON.parse(localStorage.getItem('flth_user') || 'null'),
+  };
+
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  document.getElementById('baseUrlInput').value = state.baseUrl;
+
+  function persistSession(){
+    localStorage.setItem('flth_base_url', state.baseUrl);
+    localStorage.setItem('flth_access', state.access || '');
+    localStorage.setItem('flth_refresh', state.refresh || '');
+    localStorage.setItem('flth_user', JSON.stringify(state.user || null));
+    renderSession();
+  }
+
+  function renderSession(){
+    const setv = (id, val, isEmpty) => {
+      const el = document.getElementById(id);
+      el.textContent = val;
+      el.classList.toggle('empty', !!isEmpty);
+    };
+    setv('sess_user', state.user ? (state.user.full_name || state.user.email) : 'none', !state.user);
+    setv('sess_role', state.user ? state.user.role : '—', !state.user);
+    setv('sess_access', state.access ? (state.access.slice(0,18)+'…') : 'none', !state.access);
+    setv('sess_refresh', state.refresh ? (state.refresh.slice(0,18)+'…') : 'none', !state.refresh);
+  }
+  renderSession();
+
+  /* ---------------- nav ---------------- */
+  $$('.nav-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      $$('.nav-btn').forEach(b=>b.classList.remove('active'));
+      $$('.panel-section').forEach(s=>s.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.target).classList.add('active');
+    });
+  });
+
+  document.getElementById('saveBaseUrlBtn').addEventListener('click', ()=>{
+    state.baseUrl = document.getElementById('baseUrlInput').value.trim().replace(/\/$/,'');
+    persistSession();
+  });
+
+  document.getElementById('btnClearSession').addEventListener('click', ()=>{
+    state.access=''; state.refresh=''; state.user=null;
+    persistSession();
+  });
+
+  /* ---------------- request log ---------------- */
+  const logListEl = document.getElementById('logList');
+  document.getElementById('btnClearLog').addEventListener('click', ()=>{ logListEl.innerHTML=''; });
+
+  function statusClass(status){
+    if (status === 'NETWORK ERROR') return 'neterr';
+    if (typeof status !== 'number') return '';
+    if (status >= 200 && status < 300) return 's2';
+    if (status >= 400 && status < 500) return 's4';
+    if (status >= 500) return 's5';
+    return '';
+  }
+
+  function logEntry({method, path, status, duration, response}){
+    const wrap = document.createElement('div');
+    wrap.className = 'log-entry';
+    const t = new Date().toLocaleTimeString();
+    wrap.innerHTML = `
+      <div class="line1">
+        <span class="method">${method}</span>
+        <span class="path">${path}</span>
+        <span class="status ${statusClass(status)}">${status}</span>
+      </div>
+      <div class="meta">${t} · ${duration.toFixed(0)}ms</div>
+      <details><summary>response</summary><pre></pre></details>
+    `;
+    wrap.querySelector('pre').textContent = typeof response === 'string' ? response : JSON.stringify(response, null, 2);
+    logListEl.prepend(wrap);
+  }
+
+  /* ---------------- ping ---------------- */
+  document.getElementById('pingBtn').addEventListener('click', async ()=>{
+    const pill = document.getElementById('connPill');
+    pill.textContent = 'checking…'; pill.className='status-pill';
+    try{
+      const r = await fetch(state.baseUrl + '/api/v1/auth/login', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({})
+      });
+      pill.textContent = 'reachable · ' + r.status;
+      pill.className = 'status-pill online';
+    }catch(e){
+      pill.textContent = 'unreachable';
+      pill.className = 'status-pill offline';
+    }
+  });
+
+  /* ---------------- core fetch wrapper ---------------- */
+  async function apiFetch(method, path, {body=null, isForm=false, auth=false} = {}){
+    const url = state.baseUrl + path;
+    const headers = {};
+    let fetchBody;
+    if (isForm){
+      fetchBody = body;
+    } else if (body !== null){
+      headers['Content-Type'] = 'application/json';
+      fetchBody = JSON.stringify(body);
+    }
+    if (auth && state.access) headers['Authorization'] = 'Bearer ' + state.access;
+
+    const started = performance.now();
+    let res, text, json = null;
+    try{
+      res = await fetch(url, { method, headers, body: fetchBody });
+      text = await res.text();
+      try{ json = JSON.parse(text); }catch(e){ /* not json */ }
+    }catch(networkErr){
+      logEntry({method, path, status:'NETWORK ERROR', duration: performance.now()-started, response: String(networkErr)});
+      return { ok:false, status:'NETWORK ERROR', json:{status:'error', message:String(networkErr), errors:[]} };
+    }
+    const duration = performance.now()-started;
+    logEntry({method, path, status:res.status, duration, response: json ?? text});
+    return { ok: res.ok, status: res.status, json: json ?? { status:'error', message:'Non-JSON response', raw:text } };
+  }
+
+  function paint(outEl, result){
+    const j = result.json || {};
+    outEl.classList.remove('ok','err');
+    outEl.classList.add(result.ok ? 'ok' : 'err');
+    const badgeClass = result.ok ? 'ok' : 'err';
+    outEl.innerHTML = `<span class="badge ${badgeClass}">${result.status}</span> ${escapeHtml(j.message || '')}\n\n` +
+      escapeHtml(JSON.stringify(j.data ?? j.errors ?? j, null, 2));
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  }
+
+  function val(id){ return document.getElementById(id).value; }
+
+  /* ==================================================================
+     AUTH HANDLERS
+  ================================================================== */
+  document.getElementById('btnRandomEmail').addEventListener('click', ()=>{
+    document.getElementById('reg_email').value = 'tester+' + Date.now() + '@example.com';
+  });
+
+  document.getElementById('btnRegister').addEventListener('click', async ()=>{
+    const body = {
+      full_name: val('reg_full_name'), email: val('reg_email'),
+      password: val('reg_password'), password_confirmation: val('reg_password_confirmation'),
+      role: val('reg_role'),
+    };
+    const r = await apiFetch('POST','/api/v1/auth/register', {body});
+    paint(document.getElementById('out_register'), r);
+    if (r.ok) document.getElementById('login_email').value = body.email;
+  });
+
+  document.getElementById('btnLogin').addEventListener('click', async ()=>{
+    const body = { email: val('login_email'), password: val('login_password') };
+    const r = await apiFetch('POST','/api/v1/auth/login', {body});
+    paint(document.getElementById('out_login'), r);
+    if (r.ok && r.json.data){
+      state.access = r.json.data.access_token;
+      state.refresh = r.json.data.refresh_token;
+      state.user = r.json.data.user;
+      persistSession();
+      document.getElementById('refresh_token_input').value = state.refresh;
+      document.getElementById('logout_refresh_token').value = state.refresh;
+    }
+  });
+
+  document.getElementById('btnLogout').addEventListener('click', async ()=>{
+    const rt = val('logout_refresh_token');
+    const r = await apiFetch('POST','/api/v1/auth/logout', {body: rt ? {refresh_token: rt} : {}, auth:true});
+    paint(document.getElementById('out_logout'), r);
+    if (r.ok){ state.access=''; state.refresh=''; state.user=null; persistSession(); }
+  });
+
+  document.getElementById('btnRefresh').addEventListener('click', async ()=>{
+    const r = await apiFetch('POST','/api/v1/auth/refresh', {body:{refresh_token: val('refresh_token_input')}});
+    paint(document.getElementById('out_refresh'), r);
+    if (r.ok && r.json.data){
+      state.access = r.json.data.access_token;
+      state.refresh = r.json.data.refresh_token;
+      persistSession();
+      document.getElementById('refresh_token_input').value = state.refresh;
+    }
+  });
+
+  document.getElementById('btnForgot').addEventListener('click', async ()=>{
+    const r = await apiFetch('POST','/api/v1/auth/forgot-password', {body:{email: val('forgot_email')}});
+    paint(document.getElementById('out_forgot'), r);
+  });
+
+  document.getElementById('btnReset').addEventListener('click', async ()=>{
+    const body = { token: val('reset_token'), password: val('reset_password'), password_confirmation: val('reset_password_confirmation') };
+    const r = await apiFetch('POST','/api/v1/auth/reset-password', {body});
+    paint(document.getElementById('out_reset'), r);
+  });
+
+  document.getElementById('btnVerify').addEventListener('click', async ()=>{
+    const r = await apiFetch('GET','/api/v1/auth/verify-email?token=' + encodeURIComponent(val('verify_token')));
+    paint(document.getElementById('out_verify'), r);
+  });
+
+  document.getElementById('btnResend').addEventListener('click', async ()=>{
+    const r = await apiFetch('POST','/api/v1/auth/resend-verification', {body:{email: val('resend_email')}});
+    paint(document.getElementById('out_resend'), r);
+  });
+
+  /* ==================================================================
+     PROFILE HANDLERS
+  ================================================================== */
+  function fillProfileForm(user, profile){
+    if (user){
+      document.getElementById('p_full_name').value = user.full_name || '';
+      document.getElementById('p_phone').value = user.phone || '';
+    }
+    if (profile){
+      document.getElementById('p_headline').value = profile.headline || '';
+      document.getElementById('p_bio').value = profile.bio || '';
+      document.getElementById('p_location').value = profile.location || '';
+      document.getElementById('p_github_url').value = profile.github_url || '';
+      document.getElementById('p_linkedin_url').value = profile.linkedin_url || '';
+      document.getElementById('p_portfolio_url').value = profile.portfolio_url || '';
+      document.getElementById('p_languages').value = profile.languages || '';
+      document.getElementById('p_expected_salary_min').value = profile.expected_salary_min || '';
+      document.getElementById('p_expected_salary_max').value = profile.expected_salary_max || '';
+      document.getElementById('p_preferred_job_type').value = profile.preferred_job_type || '';
+      document.getElementById('p_open_to_work').checked = !!Number(profile.open_to_work);
+    }
+  }
+
+  document.getElementById('btnProfileMe').addEventListener('click', async ()=>{
+    const r = await apiFetch('GET','/api/v1/profile/me', {auth:true});
+    paint(document.getElementById('out_profile_me'), r);
+    if (r.ok && r.json.data) fillProfileForm(r.json.data.user, r.json.data.profile);
+  });
+
+  document.getElementById('btnProfileUpdate').addEventListener('click', async ()=>{
+    const body = {
+      full_name: val('p_full_name'), phone: val('p_phone'), headline: val('p_headline'),
+      bio: val('p_bio'), location: val('p_location'), github_url: val('p_github_url'),
+      linkedin_url: val('p_linkedin_url'), portfolio_url: val('p_portfolio_url'),
+      languages: val('p_languages'), open_to_work: document.getElementById('p_open_to_work').checked ? 1 : 0,
+      expected_salary_min: val('p_expected_salary_min') || null,
+      expected_salary_max: val('p_expected_salary_max') || null,
+      preferred_job_type: val('p_preferred_job_type') || null,
+    };
+    const r = await apiFetch('PUT','/api/v1/profile/me', {body, auth:true});
+    paint(document.getElementById('out_profile_update'), r);
+  });
+
+  document.getElementById('btnAvatar').addEventListener('click', async ()=>{
+    const f = document.getElementById('avatar_file').files[0];
+    if (!f){ alert('Choose an image file first'); return; }
+    const fd = new FormData(); fd.append('avatar', f);
+    const r = await apiFetch('POST','/api/v1/profile/avatar', {body:fd, isForm:true, auth:true});
+    paint(document.getElementById('out_avatar'), r);
+  });
+
+  document.getElementById('btnResume').addEventListener('click', async ()=>{
+    const f = document.getElementById('resume_file').files[0];
+    if (!f){ alert('Choose a PDF file first'); return; }
+    const fd = new FormData(); fd.append('resume', f);
+    const r = await apiFetch('POST','/api/v1/profile/resume', {body:fd, isForm:true, auth:true});
+    paint(document.getElementById('out_resume'), r);
+  });
+
+  /* ==================================================================
+     GENERIC OWNED-RESOURCE CRUD (skills, education, experience,
+     certificates, projects) — built from one config, per README §6/§7
+  ================================================================== */
+  const RESOURCES = {
+    skills: {
+      label: 'Skills', path: '/api/v1/skills',
+      fields: [
+        {name:'name', label:'Name', type:'text', required:true},
+        {name:'proficiency', label:'Proficiency', type:'select', options:['beginner','intermediate','advanced','expert']},
+      ],
+    },
+    education: {
+      label: 'Education', path: '/api/v1/education',
+      fields: [
+        {name:'institution', label:'Institution', type:'text', required:true},
+        {name:'degree', label:'Degree', type:'text'},
+        {name:'field_of_study', label:'Field of study', type:'text'},
+        {name:'start_date', label:'Start date', type:'date'},
+        {name:'end_date', label:'End date', type:'date'},
+        {name:'is_current', label:'Currently studying', type:'checkbox'},
+        {name:'description', label:'Description', type:'textarea'},
+      ],
+    },
+    experience: {
+      label: 'Experience', path: '/api/v1/experience',
+      fields: [
+        {name:'company_name', label:'Company name', type:'text', required:true},
+        {name:'job_title', label:'Job title', type:'text', required:true},
+        {name:'employment_type', label:'Employment type', type:'select', options:['full_time','part_time','contract','internship','freelance']},
+        {name:'start_date', label:'Start date', type:'date'},
+        {name:'end_date', label:'End date', type:'date'},
+        {name:'is_current', label:'Currently working here', type:'checkbox'},
+        {name:'description', label:'Description', type:'textarea'},
+      ],
+    },
+    certificates: {
+      label: 'Certificates', path: '/api/v1/certificates',
+      fields: [
+        {name:'title', label:'Title', type:'text', required:true},
+        {name:'issuer', label:'Issuer', type:'text'},
+        {name:'issue_date', label:'Issue date', type:'date'},
+        {name:'expiry_date', label:'Expiry date', type:'date'},
+        {name:'credential_url', label:'Credential URL', type:'url'},
+      ],
+    },
+    projects: {
+      label: 'Projects', path: '/api/v1/projects',
+      fields: [
+        {name:'title', label:'Title', type:'text', required:true},
+        {name:'description', label:'Description', type:'textarea'},
+        {name:'project_url', label:'Project URL', type:'url'},
+        {name:'repo_url', label:'Repo URL', type:'url'},
+        {name:'start_date', label:'Start date', type:'date'},
+        {name:'end_date', label:'End date', type:'date'},
+      ],
+    },
+  };
+
+  function fieldInputHtml(f, idPrefix){
+    const id = idPrefix + '_' + f.name;
+    if (f.type === 'select'){
+      return `<select id="${id}"><option value="">—</option>${f.options.map(o=>`<option value="${o}">${o}</option>`).join('')}</select>`;
+    }
+    if (f.type === 'textarea'){
+      return `<textarea id="${id}"></textarea>`;
+    }
+    if (f.type === 'checkbox'){
+      return `<input type="checkbox" id="${id}">`;
+    }
+    return `<input type="${f.type}" id="${id}">`;
+  }
+
+  function buildResourceSection(key, cfg){
+    const section = document.getElementById('sec-' + key);
+    const idp = 'form_' + key;
+    const fieldsHtml = cfg.fields.map(f=>{
+      if (f.type === 'checkbox'){
+        return `<div class="field checkbox">${fieldInputHtml(f, idp)}<label for="${idp}_${f.name}">${f.label}</label></div>`;
+      }
+      return `<div class="field"><label>${f.label}${f.required ? ' *' : ''}</label>${fieldInputHtml(f, idp)}</div>`;
+    }).join('');
+
+    section.innerHTML = `
+      <h2 class="section-title">${cfg.label}</h2>
+      <p class="section-desc">${cfg.path} — scoped to the authenticated job_seeker (bearer token required).</p>
+      <div class="card">
+        <h3><span class="method" id="${idp}_methodTag">POST</span> create / update <span style="margin-left:auto;font-weight:400;text-transform:none;color:var(--muted-2);">editing id: <span id="${idp}_editingId">none</span></span></h3>
+        <div class="grid-2">${fieldsHtml}</div>
+        <div class="actions-row">
+          <button class="btn primary" id="${idp}_submit">Create</button>
+          <button class="btn small" id="${idp}_clear">New / clear form</button>
+        </div>
+        <div class="out" id="${idp}_out">— no request sent yet —</div>
+      </div>
+      <div class="card">
+        <h3>My records <span class="method" style="margin-left:auto;">GET</span></h3>
+        <div class="actions-row" style="margin-bottom:10px;"><button class="btn" id="${idp}_refresh">Refresh list</button></div>
+        <table>
+          <thead><tr>
+            <th>ID</th>${cfg.fields.map(f=>`<th>${f.label}</th>`).join('')}<th>Actions</th>
+          </tr></thead>
+          <tbody id="${idp}_tbody"><tr class="empty-row"><td colspan="${cfg.fields.length+2}">no data loaded yet — click "Refresh list"</td></tr></tbody>
+        </table>
+      </div>
+    `;
+
+    let editingId = null;
+
+    function setEditing(id){
+      editingId = id;
+      document.getElementById(idp + '_editingId').textContent = id || 'none';
+      document.getElementById(idp + '_methodTag').textContent = id ? 'PUT' : 'POST';
+      document.getElementById(idp + '_submit').textContent = id ? 'Save changes' : 'Create';
+    }
+
+    function clearForm(){
+      cfg.fields.forEach(f=>{
+        const el = document.getElementById(idp + '_' + f.name);
+        if (f.type === 'checkbox') el.checked = false; else el.value = '';
+      });
+      setEditing(null);
+    }
+
+    function readForm(){
+      const body = {};
+      cfg.fields.forEach(f=>{
+        const el = document.getElementById(idp + '_' + f.name);
+        if (f.type === 'checkbox') body[f.name] = el.checked ? 1 : 0;
+        else if (el.value !== '') body[f.name] = el.value;
+      });
+      return body;
+    }
+
+    function fillForm(record){
+      cfg.fields.forEach(f=>{
+        const el = document.getElementById(idp + '_' + f.name);
+        if (f.type === 'checkbox') el.checked = !!Number(record[f.name]);
+        else el.value = record[f.name] ?? '';
+      });
+      setEditing(record.id);
+    }
+
+    async function refreshList(){
+      const r = await apiFetch('GET', cfg.path, {auth:true});
+      const tbody = document.getElementById(idp + '_tbody');
+      if (!r.ok){
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="${cfg.fields.length+2}">request failed — see log</td></tr>`;
+        return;
+      }
+      const rows = (r.json.data || []);
+      if (!rows.length){
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="${cfg.fields.length+2}">no records yet</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(row=>`
+        <tr>
+          <td>${row.id}</td>
+          ${cfg.fields.map(f=>`<td>${escapeHtml(row[f.name] ?? '')}</td>`).join('')}
+          <td class="actions-cell">
+            <button class="btn small" data-act="edit" data-id="${row.id}">Edit</button>
+            <button class="btn small danger" data-act="del" data-id="${row.id}">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+
+      $$('button[data-act="edit"]', tbody).forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const record = rows.find(x=>String(x.id) === b.dataset.id);
+          fillForm(record);
+          section.scrollIntoView({behavior:'smooth', block:'start'});
+        });
+      });
+      $$('button[data-act="del"]', tbody).forEach(b=>{
+        b.addEventListener('click', async ()=>{
+          if (!confirm('Delete record #' + b.dataset.id + '?')) return;
+          const r2 = await apiFetch('DELETE', cfg.path + '/' + b.dataset.id, {auth:true});
+          paint(document.getElementById(idp + '_out'), r2);
+          if (r2.ok) refreshList();
+        });
+      });
+    }
+
+    document.getElementById(idp + '_refresh').addEventListener('click', refreshList);
+    document.getElementById(idp + '_clear').addEventListener('click', clearForm);
+    document.getElementById(idp + '_submit').addEventListener('click', async ()=>{
+      const body = readForm();
+      const r = editingId
+        ? await apiFetch('PUT', cfg.path + '/' + editingId, {body, auth:true})
+        : await apiFetch('POST', cfg.path, {body, auth:true});
+      paint(document.getElementById(idp + '_out'), r);
+      if (r.ok){ clearForm(); refreshList(); }
+    });
+  }
+
+  Object.entries(RESOURCES).forEach(([key, cfg]) => buildResourceSection(key, cfg));
+
+  /* ==================================================================
+     DIAGNOSTIC RUNNER
+  ================================================================== */
+  const diagStepsEl = document.getElementById('diagSteps');
+  const diagSummaryEl = document.getElementById('diagSummary');
+
+  function makeStepRow(label){
+    const row = document.createElement('div');
+    row.className = 'diag-step pending';
+    row.innerHTML = `<span class="icon">○</span><span class="label">${label}</span><span class="time"></span>`;
+    diagStepsEl.appendChild(row);
+    return row;
+  }
+  function setStep(row, status, ms){
+    row.className = 'diag-step ' + status;
+    row.querySelector('.icon').textContent = status==='running' ? '◐' : status==='pass' ? '✓' : status==='fail' ? '✕' : '○';
+    row.querySelector('.time').textContent = ms != null ? ms.toFixed(0) + 'ms' : '';
+  }
+
+  document.getElementById('btnRunDiag').addEventListener('click', async ()=>{
+    diagStepsEl.innerHTML = ''; diagSummaryEl.innerHTML = '';
+    const email = 'diag+' + Date.now() + '@example.com';
+    const password = 'DiagPass123';
+    let pass = 0, fail = 0;
+    let access = '', refresh = '', skillId = null;
+
+    const steps = [
+      ['Register throwaway job_seeker account', async ()=>{
+        const r = await apiFetch('POST','/api/v1/auth/register', {body:{full_name:'Diagnostic Bot', email, password, password_confirmation:password, role:'job_seeker'}});
+        if (!r.ok) throw new Error(r.json.message || 'register failed');
+      }],
+      ['Login with new account', async ()=>{
+        const r = await apiFetch('POST','/api/v1/auth/login', {body:{email, password}});
+        if (!r.ok) throw new Error(r.json.message || 'login failed');
+        access = r.json.data.access_token; refresh = r.json.data.refresh_token;
+      }],
+      ['Fetch auto-created profile (GET /profile/me)', async ()=>{
+        const r = await apiFetchWithToken('GET','/api/v1/profile/me', access);
+        if (!r.ok) throw new Error(r.json.message || 'profile fetch failed');
+      }],
+      ['Update profile headline (PUT /profile/me)', async ()=>{
+        const r = await apiFetchWithToken('PUT','/api/v1/profile/me', access, {headline:'Diagnostic run headline'});
+        if (!r.ok) throw new Error(r.json.message || 'profile update failed');
+      }],
+      ['Create a skill (POST /skills)', async ()=>{
+        const r = await apiFetchWithToken('POST','/api/v1/skills', access, {name:'Diagnostic Skill', proficiency:'intermediate'});
+        if (!r.ok) throw new Error(r.json.message || 'skill create failed');
+        skillId = r.json.data.id;
+      }],
+      ['List skills and confirm it is present (GET /skills)', async ()=>{
+        const r = await apiFetchWithToken('GET','/api/v1/skills', access);
+        if (!r.ok) throw new Error(r.json.message || 'skill list failed');
+        const found = (r.json.data||[]).some(s=>s.id === skillId);
+        if (!found) throw new Error('created skill not found in list');
+      }],
+      ['Update the skill (PUT /skills/{id})', async ()=>{
+        const r = await apiFetchWithToken('PUT','/api/v1/skills/'+skillId, access, {name:'Diagnostic Skill (updated)', proficiency:'advanced'});
+        if (!r.ok) throw new Error(r.json.message || 'skill update failed');
+      }],
+      ['Delete the skill (DELETE /skills/{id})', async ()=>{
+        const r = await apiFetchWithToken('DELETE','/api/v1/skills/'+skillId, access);
+        if (!r.ok) throw new Error(r.json.message || 'skill delete failed');
+      }],
+      ['Rotate tokens (POST /auth/refresh)', async ()=>{
+        const r = await apiFetch('POST','/api/v1/auth/refresh', {body:{refresh_token: refresh}});
+        if (!r.ok) throw new Error(r.json.message || 'refresh failed');
+        access = r.json.data.access_token; refresh = r.json.data.refresh_token;
+      }],
+      ['Logout (POST /auth/logout)', async ()=>{
+        const r = await apiFetchWithToken('POST','/api/v1/auth/logout', access, {refresh_token: refresh});
+        if (!r.ok) throw new Error(r.json.message || 'logout failed');
+      }],
+    ];
+
+    async function apiFetchWithToken(method, path, token, body=null){
+      const url = state.baseUrl + path;
+      const headers = { 'Authorization': 'Bearer ' + token };
+      let fetchBody;
+      if (body !== null){ headers['Content-Type']='application/json'; fetchBody = JSON.stringify(body); }
+      const started = performance.now();
+      try{
+        const res = await fetch(url, {method, headers, body: fetchBody});
+        const text = await res.text();
+        let json; try{ json = JSON.parse(text); }catch(e){ json = {status:'error', message:'non-json response'}; }
+        logEntry({method, path, status:res.status, duration: performance.now()-started, response: json});
+        return { ok: res.ok, status: res.status, json };
+      }catch(e){
+        logEntry({method, path, status:'NETWORK ERROR', duration: performance.now()-started, response:String(e)});
+        return { ok:false, status:'NETWORK ERROR', json:{message:String(e)} };
+      }
+    }
+    for (const [label, fn] of steps){
+      const row = makeStepRow(label);
+      setStep(row, 'running');
+      const t0 = performance.now();
+      try{
+        await fn();
+        setStep(row, 'pass', performance.now()-t0);
+        pass++;
+      }catch(err){
+        setStep(row, 'fail', performance.now()-t0);
+        row.querySelector('.label').textContent += '  →  ' + err.message;
+        fail++;
+        break; // stop on first failure, later steps depend on earlier state
+      }
+    }
+
+    const total = pass + fail;
+    diagSummaryEl.innerHTML = `<div class="diag-summary ${fail===0 ? 'ok':'err'}">${pass}/${steps.length} steps passed${fail ? ' — stopped at first failure' : ' — backend is responding correctly end to end'}</div>`;
+  });
+
+})();
+</script>
+</body>
+</html>
